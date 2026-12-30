@@ -3,7 +3,8 @@
 // 覆盖：Tab / Shift+Tab 顺序与可见焦点指示、Enter 激活、弹窗焦点陷阱与循环、Escape 关闭、焦点归还触发元素、
 // 菜单方向键导航、跳过导航链接（跳到主要内容）、新建工作空间弹窗、侧栏链接键盘跳转、
 // 文生图表单（textarea + 原生 select）键盘输入、其余 7 个工具工作台主内容区的 Tab 顺序与焦点指示、
-// 帮助中心公共页面（PublicHeader 页头 + 帮助主题锚点 + 底部链接）键盘路径。
+// 帮助中心公共页面（PublicHeader 页头 + 帮助主题锚点 + 底部链接）键盘路径；
+// 公共页面（/login、/help、/legal/*）的“跳到主要内容”跳过导航链接（与 AppShell 共用 SkipToMainLink 组件）。
 import { activeInfo, countDialogFocusables, newPage } from '../lib/harness.mjs';
 
 /** 键盘焦点指示是否可见 */
@@ -24,6 +25,7 @@ async function tabUntil(page, predicate, maxTabs) {
 }
 
 const LOGIN_STOPS = [
+  ['跳过导航链接“跳到主要内容”', (a) => a.tag === 'A' && a.text.includes('跳到主要内容')],
   ['品牌链接', (a) => a.tag === 'A' && a.text.includes('AI 创作工坊')],
   ['邮箱输入框', (a) => a.tag === 'INPUT' && a.placeholder === 'name@example.com'],
   ['密码输入框', (a) => a.tag === 'INPUT' && a.placeholder === '请输入密码'],
@@ -49,10 +51,46 @@ export default {
   async run(ctx) {
     const { context, page } = await newPage(ctx, { label: 'keyboard', width: 1440, height: 900 });
     try {
-      // ---------- 1) 登录页：Tab 顺序、可见焦点指示、仅用键盘登录 ----------
+      // ---------- 1) 登录页：公共页跳过导航链接、Tab 顺序、可见焦点指示、仅用键盘登录 ----------
       await page.goto(`${ctx.baseUrl}/login`, { waitUntil: 'networkidle' });
       await page.getByRole('button', { name: '演示账号一键登录' }).waitFor({ timeout: 15_000 });
+      await page.evaluate(() => {
+        if (document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur();
+        }
+      });
+      await page.keyboard.press('Tab');
+      const loginSkip = await activeInfo(page);
+      ctx.check(
+        '登录页：首次 Tab 聚焦到公共页面的“跳到主要内容”跳过导航链接，聚焦时以可见浮层显示且有焦点指示',
+        loginSkip.tag === 'A' &&
+          loginSkip.text.includes('跳到主要内容') &&
+          loginSkip.focusVisible &&
+          loginSkip.indicator &&
+          loginSkip.rectWidth >= 40 &&
+          loginSkip.rectHeight >= 20,
+        `${loginSkip.tag} "${loginSkip.text}" ${loginSkip.rectWidth}×${loginSkip.rectHeight}`,
+      );
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(200);
+      const loginAfterSkip = await activeInfo(page);
+      const loginSkipHash = await page.evaluate(() => window.location.hash);
+      await page.keyboard.press('Tab');
+      const loginAfterSkipTab = await activeInfo(page);
+      ctx.check(
+        '登录页：Enter 激活跳过导航后焦点进入主内容区 #main-content，下一次 Tab 直接落到表单“邮箱”输入框（跳过左侧品牌区）',
+        loginAfterSkip.tag === 'MAIN' &&
+          loginAfterSkip.id === 'main-content' &&
+          loginSkipHash === '#main-content' &&
+          loginAfterSkipTab.tag === 'INPUT' &&
+          loginAfterSkipTab.placeholder === 'name@example.com' &&
+          loginAfterSkipTab.inMain &&
+          hasRing(loginAfterSkipTab),
+        `${loginAfterSkip.tag}#${loginAfterSkip.id} hash=${loginSkipHash} 下一次 Tab=${loginAfterSkipTab.tag} "${loginAfterSkipTab.placeholder}" inMain=${loginAfterSkipTab.inMain}`,
+      );
 
+      await page.goto(`${ctx.baseUrl}/login`, { waitUntil: 'networkidle' });
+      await page.getByRole('button', { name: '演示账号一键登录' }).waitFor({ timeout: 15_000 });
       const loginStops = [];
       for (let i = 0; i < LOGIN_STOPS.length; i += 1) {
         await page.keyboard.press('Tab');
@@ -66,7 +104,7 @@ export default {
         );
       }
       ctx.check(
-        '登录页：连续 9 次 Tab 均停留在页面可聚焦元素上（顺序 品牌 → 邮箱 → 密码 → 显示密码 → 登录 → 演示登录 → 免费注册 → 用户协议 → 隐私政策）',
+        '登录页：连续 10 次 Tab 均停留在页面可聚焦元素上（顺序 跳到主要内容 → 品牌 → 邮箱 → 密码 → 显示密码 → 登录 → 演示登录 → 免费注册 → 用户协议 → 隐私政策）',
         loginStops.every((item) => item.tag !== 'BODY'),
       );
 
@@ -407,7 +445,40 @@ export default {
         page.url(),
       );
 
-      // 整页重载让顺序聚焦起点回到文档顶部（/help 为公共页面，无 AppShell 跳过导航链接）
+      // 公共页跳过导航链接：/help 首次 Tab 出现“跳到主要内容”，Enter 后焦点进入 main 且下一次 Tab 落到首个帮助主题锚点
+      await page.goto(`${ctx.baseUrl}/help`, { waitUntil: 'networkidle' });
+      await page.getByRole('heading', { name: '帮助中心', level: 1 }).waitFor({ timeout: 15_000 });
+      await page.waitForLoadState('networkidle');
+      await page.evaluate(() => {
+        if (document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur();
+        }
+      });
+      await page.keyboard.press('Tab');
+      const helpSkip = await activeInfo(page);
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(200);
+      const helpAfterSkip = await activeInfo(page);
+      const helpSkipHash = await page.evaluate(() => window.location.hash);
+      await page.keyboard.press('Tab');
+      const helpAfterSkipTab = await activeInfo(page);
+      ctx.check(
+        '帮助中心页：首次 Tab 聚焦“跳到主要内容”跳过导航链接，Enter 后焦点进入主内容区 #main-content，下一次 Tab 直接落到首个帮助主题锚点“新手教程”',
+        helpSkip.tag === 'A' &&
+          helpSkip.text.includes('跳到主要内容') &&
+          helpSkip.focusVisible &&
+          helpSkip.indicator &&
+          helpAfterSkip.tag === 'MAIN' &&
+          helpAfterSkip.id === 'main-content' &&
+          helpSkipHash === '#main-content' &&
+          helpAfterSkipTab.tag === 'A' &&
+          helpAfterSkipTab.text.includes('新手教程') &&
+          helpAfterSkipTab.inMain &&
+          hasRing(helpAfterSkipTab),
+        `skip="${helpSkip.text}" landed=${helpAfterSkip.tag}#${helpAfterSkip.id} hash=${helpSkipHash} 下一次 Tab="${helpAfterSkipTab.text.slice(0, 12)}"`,
+      );
+
+      // 整页重载让顺序聚焦起点回到文档顶部
       await page.goto(`${ctx.baseUrl}/help`, { waitUntil: 'networkidle' });
       await page.getByRole('heading', { name: '帮助中心', level: 1 }).waitFor({ timeout: 15_000 });
       await page.waitForLoadState('networkidle');
@@ -417,21 +488,24 @@ export default {
         }
       });
       const helpHeaderStops = [];
-      for (let i = 0; i < 3; i += 1) {
+      for (let i = 0; i < 4; i += 1) {
         await page.keyboard.press('Tab');
         helpHeaderStops.push(await activeInfo(page));
       }
       ctx.check(
-        '帮助中心页：公共页头停靠点依次为 品牌链接 → 登录 → 免费注册，均有可见焦点指示',
+        '帮助中心页：停靠点依次为 跳过导航链接 → 品牌链接 → 登录 → 免费注册，均有可见焦点指示',
         helpHeaderStops[0].tag === 'A' &&
-          helpHeaderStops[0].text.includes('AI 创作工坊') &&
+          helpHeaderStops[0].text.includes('跳到主要内容') &&
           hasRing(helpHeaderStops[0]) &&
           helpHeaderStops[1].tag === 'A' &&
-          helpHeaderStops[1].text === '登录' &&
+          helpHeaderStops[1].text.includes('AI 创作工坊') &&
           hasRing(helpHeaderStops[1]) &&
           helpHeaderStops[2].tag === 'A' &&
-          helpHeaderStops[2].text === '免费注册' &&
-          hasRing(helpHeaderStops[2]),
+          helpHeaderStops[2].text === '登录' &&
+          hasRing(helpHeaderStops[2]) &&
+          helpHeaderStops[3].tag === 'A' &&
+          helpHeaderStops[3].text === '免费注册' &&
+          hasRing(helpHeaderStops[3]),
         helpHeaderStops.map((item) => `"${item.text.slice(0, 10)}"`).join(' → '),
       );
       const helpMainStops = [];
@@ -495,6 +569,29 @@ export default {
           afterAnchor.inMain &&
           hasRing(afterAnchor),
         `hash=${anchorState.hash} target=${anchorState.target} scrollY=${anchorState.scrollY} 下一次 Tab="${afterAnchor.text.slice(0, 12)}"`,
+      );
+
+      // 协议页（法定布局）共用同一公共跳过导航链接：/legal/terms 首次 Tab → Enter → 主内容区
+      await page.goto(`${ctx.baseUrl}/legal/terms`, { waitUntil: 'networkidle' });
+      await page.waitForLoadState('networkidle');
+      await page.evaluate(() => {
+        if (document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur();
+        }
+      });
+      await page.keyboard.press('Tab');
+      const legalSkip = await activeInfo(page);
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(200);
+      const legalAfterSkip = await activeInfo(page);
+      ctx.check(
+        '协议页（/legal/terms）：首次 Tab 聚焦“跳到主要内容”跳过导航链接，Enter 后焦点进入主内容区 #main-content',
+        legalSkip.tag === 'A' &&
+          legalSkip.text.includes('跳到主要内容') &&
+          hasRing(legalSkip) &&
+          legalAfterSkip.tag === 'MAIN' &&
+          legalAfterSkip.id === 'main-content',
+        `skip="${legalSkip.text}" landed=${legalAfterSkip.tag}#${legalAfterSkip.id}`,
       );
     } finally {
       await context.close();

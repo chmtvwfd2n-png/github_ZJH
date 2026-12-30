@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import { PublicHeader } from '@/components/layout/public-header';
+import { SkipToMainLink } from '@/components/layout/skip-to-main-link';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
@@ -22,8 +23,13 @@ const SECTIONS = [
 export default function HelpPage() {
   return (
     <div className="min-h-dvh bg-background">
+      <SkipToMainLink />
       <PublicHeader />
-      <main className="mx-auto max-w-5xl px-4 py-8 md:px-6 md:py-12">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto max-w-5xl px-4 py-8 focus:outline-none md:px-6 md:py-12"
+      >
         <div className="max-w-2xl">
           <Badge variant="demo">Mock 演示阶段 · 使用说明</Badge>
           <h1 className="mt-3 text-2xl font-semibold tracking-tight text-foreground md:text-3xl">帮助中心</h1>

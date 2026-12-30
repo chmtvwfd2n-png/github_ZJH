@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import { BrandLockup } from '@/components/brand/logo';
+import { SkipToMainLink } from '@/components/layout/skip-to-main-link';
 
 const HIGHLIGHTS = [
   { icon: Sparkles, title: '从想法到成片', description: '文生图、图生图、数字人口播，一个工作台完成营销内容创作。' },
@@ -13,7 +14,10 @@ const HIGHLIGHTS = [
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[1.05fr_1fr]">
+    <>
+      {/* 跳过导航：首次 Tab 出现，Enter 后焦点直达表单所在主内容区（跳过左侧品牌介绍区） */}
+      <SkipToMainLink />
+      <div className="grid min-h-dvh lg:grid-cols-[1.05fr_1fr]">
       <aside className="relative hidden overflow-hidden bg-brand-gradient p-10 text-white lg:flex lg:flex-col lg:justify-between xl:p-14">
         <div>
           <Link href="/login" className="inline-flex items-center">
@@ -55,7 +59,11 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-20 left-1/3 h-80 w-80 rounded-full bg-indigo-950/20 blur-3xl" />
       </aside>
 
-      <main className="flex min-h-dvh flex-col px-5 py-8 sm:px-8 lg:justify-center lg:px-12 xl:px-20">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex min-h-dvh flex-col px-5 py-8 focus:outline-none sm:px-8 lg:justify-center lg:px-12 xl:px-20"
+      >
         <div className="mx-auto w-full max-w-md">
           <div className="mb-8 flex items-center justify-between lg:hidden">
             <Link href="/login">
@@ -76,6 +84,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           </p>
         </div>
       </main>
-    </div>
+      </div>
+    </>
   );
 }

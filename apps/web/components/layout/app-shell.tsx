@@ -21,6 +21,7 @@ import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { BrandLockup, BrandMark } from '@/components/brand/logo';
 import { NewWorkspaceDialog } from '@/components/layout/new-workspace-dialog';
 import { ASSET_NAV, getPageLabel, MOBILE_BOTTOM_NAV, SIDEBAR_TOOLS } from '@/components/layout/nav';
+import { SkipToMainLink } from '@/components/layout/skip-to-main-link';
 import { ToolIcon } from '@/components/layout/tool-icon';
 import { ToolPickerDialog } from '@/components/layout/tool-picker-dialog';
 import { WorkspaceProvider, useWorkspace } from '@/components/layout/workspace-context';
@@ -79,12 +80,7 @@ export function AppShell({ me, children }: { me: AuthMeResponse; children: React
     <WorkspaceProvider me={me}>
       <div className="min-h-dvh bg-background">
         {/* 跳过导航：键盘用户首次 Tab 即出现，激活后焦点直达主内容区（视觉隐藏，聚焦时以浮层显示） */}
-        <a
-          href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-card focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary focus:shadow-pop focus:outline-none focus:ring-2 focus:ring-ring"
-        >
-          跳到主要内容
-        </a>
+        <SkipToMainLink />
         <Sidebar onStartCreating={() => setPickerOpen(true)} />
         <MobileHeader pageLabel={getPageLabel(pathname)} isHome={pathname === '/app'} />
 

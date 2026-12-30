@@ -1,0 +1,28 @@
+{
+  "name": "@mfaa/db",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "schema:sqlite": "node scripts/generate-sqlite-schema.mjs",
+    "db:generate": "node scripts/generate-sqlite-schema.mjs && prisma generate --schema prisma/schema.sqlite.prisma",
+    "db:generate:pg": "prisma generate --schema prisma/schema.prisma",
+    "db:push": "node scripts/generate-sqlite-schema.mjs && dotenv -e ../../.env -- prisma db push --schema prisma/schema.sqlite.prisma --skip-generate",
+    "db:seed": "dotenv -e ../../.env -- tsx prisma/seed.ts",
+    "db:setup": "corepack pnpm db:generate && corepack pnpm db:push && corepack pnpm db:seed",
+    "db:reset": "node scripts/generate-sqlite-schema.mjs && dotenv -e ../../.env -- prisma db push --force-reset --schema prisma/schema.sqlite.prisma --skip-generate && corepack pnpm db:seed",
+    "migrate:pg:generate": "node scripts/generate-pg-migration.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mfaa/contracts": "workspace:*",
+    "@prisma/client": "6.19.3",
+    "bcryptjs": "^3.0.2"
+  },
+  "devDependencies": {
+    "dotenv-cli": "^8.0.0",
+    "prisma": "6.19.3",
+    "tsx": "^4.23.16"
+  }
+}

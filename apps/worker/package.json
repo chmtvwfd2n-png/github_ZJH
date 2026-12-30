@@ -1,0 +1,22 @@
+{
+  "name": "@mfaa/worker",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "start": "tsx src/main.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mfaa/contracts": "workspace:*",
+    "@mfaa/core": "workspace:*",
+    "@mfaa/db": "workspace:*",
+    "@mfaa/integrations": "workspace:*",
+    "dotenv": "^17.2.3",
+    "tsx": "^4.23.16",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.0"
+  }
+}

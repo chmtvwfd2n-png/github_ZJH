@@ -1,0 +1,39 @@
+{
+  "name": "@mfaa/api",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "start": "tsx src/main.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.6",
+    "@fastify/multipart": "9.4.0",
+    "@fastify/static": "10.1.12",
+    "@mfaa/contracts": "workspace:*",
+    "@mfaa/core": "workspace:*",
+    "@mfaa/db": "workspace:*",
+    "@mfaa/integrations": "workspace:*",
+    "@nestjs/common": "11.2.15",
+    "@nestjs/core": "11.2.15",
+    "@nestjs/platform-fastify": "11.2.15",
+    "@nestjs/swagger": "11.4.8",
+    "bcryptjs": "^3.0.2",
+    "dotenv": "^17.2.3",
+    "fastify": "^5.12.10",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@mfaa/db": "workspace:*",
+    "@types/node": "^24.10.0",
+    "@types/supertest": "^6.0.3",
+    "sharp": "0.34.5",
+    "supertest": "^7.1.4",
+    "tsx": "^4.23.16",
+    "vitest": "^3.2.7"
+  }
+}

@@ -1,0 +1,221 @@
+{
+  "version": 1,
+  "platform": "win32",
+  "arch": "x64",
+  "browser": "159.0.4402.78",
+  "mode": "prod",
+  "recordedAt": "2026-12-29T09:34:39.948Z",
+  "maskColor": "#FF00FF",
+  "pixelThreshold": 0.1,
+  "shots": [
+    {
+      "name": "desktop-login",
+      "route": "/login",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "auth": false
+    },
+    {
+      "name": "desktop-home",
+      "route": "/app",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "auth": true
+    },
+    {
+      "name": "desktop-text-to-image",
+      "route": "/app/text-to-image",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "auth": true
+    },
+    {
+      "name": "desktop-image-to-image",
+      "route": "/app/image-to-image",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "auth": true
+    },
+    {
+      "name": "desktop-avatar",
+      "route": "/app/avatar",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "auth": true
+    },
+    {
+      "name": "desktop-text-to-video",
+      "route": "/app/text-to-video",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "auth": true
+    },
+    {
+      "name": "desktop-image-to-video",
+      "route": "/app/image-to-video",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "auth": true
+    },
+    {
+      "name": "desktop-upscale",
+      "route": "/app/upscale",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "auth": true
+    },
+    {
+      "name": "desktop-video-to-prompt",
+      "route": "/app/video-to-prompt",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "auth": true
+    },
+    {
+      "name": "desktop-remix",
+      "route": "/app/remix",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "auth": true
+    },
+    {
+      "name": "desktop-assets",
+      "route": "/app/assets",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "auth": true
+    },
+    {
+      "name": "desktop-works",
+      "route": "/app/works",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "auth": true
+    },
+    {
+      "name": "desktop-jobs",
+      "route": "/app/jobs",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "auth": true
+    },
+    {
+      "name": "desktop-help",
+      "route": "/help",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "auth": true
+    },
+    {
+      "name": "desktop-plans",
+      "route": "/app/plans",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "auth": true
+    },
+    {
+      "name": "desktop-settings",
+      "route": "/app/settings",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "auth": true
+    },
+    {
+      "name": "desktop-tool-picker",
+      "route": "/app（工具选择弹窗）",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "auth": true,
+      "overlay": true
+    },
+    {
+      "name": "desktop-account-menu",
+      "route": "/app（账户菜单）",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "auth": true,
+      "overlay": true
+    },
+    {
+      "name": "mobile-390-login",
+      "route": "/login",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "auth": false
+    },
+    {
+      "name": "mobile-390-home",
+      "route": "/app",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "auth": true
+    },
+    {
+      "name": "mobile-390-remix",
+      "route": "/app/remix",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "auth": true
+    },
+    {
+      "name": "mobile-390-text-to-image",
+      "route": "/app/text-to-image",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "auth": true
+    },
+    {
+      "name": "mobile-390-assets",
+      "route": "/app/assets",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "auth": true
+    }
+  ]
+}

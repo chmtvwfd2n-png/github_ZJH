@@ -1,0 +1,135 @@
+// 仅用于本地开发 / E2E 验收：清空演示账号（demo@mfaa.local）名下工作空间的业务数据并把额度恢复为初始赠送额度。
+// - 作用范围仅限演示账号所在的成员工作空间：素材、作品、任务、结果、事件、额度流水（保留 GRANT）与审计日志
+// - 保留会话（浏览器登录态不失效）与协议同意记录（TERMS / PRIVACY）
+// - 尽力删除被删除素材 / 任务结果引用到的本地存储文件（不删除其他账号的文件）
+// - 恢复演示账号昵称 / 头像与种子工作空间名称默认值（与 packages/contracts/src/account.ts 的 DEMO_ACCOUNT、seed.ts 保持一致）
+// - 拒绝在非本地 SQLite（DATABASE_URL 不以 file: 开头）上执行
+// 用法：pnpm e2e:reset
+import { existsSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { PrismaClient } from '@prisma/client';
+
+const DEMO_EMAIL = 'demo@mfaa.local';
+const DEMO_NICKNAME = '演示用户';
+const DEMO_AVATAR_KEY = 'indigo';
+const DEMO_WORKSPACE_NAME = '演示工作空间';
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+
+async function main() {
+  const databaseUrl = process.env.DATABASE_URL ?? '';
+  if (!databaseUrl.startsWith('file:')) {
+    console.error('[e2e-reset] 仅支持本地 SQLite（DATABASE_URL 以 file: 开头），已拒绝执行');
+    process.exit(1);
+  }
+
+  const prisma = new PrismaClient();
+  try {
+    const user = await prisma.user.findUnique({ where: { email: DEMO_EMAIL }, select: { id: true, nickname: true, avatarKey: true } });
+    if (!user) {
+      console.log('[e2e-reset] 未找到演示账号 demo@mfaa.local，无需重置');
+      return;
+    }
+    const memberships = await prisma.membership.findMany({ where: { userId: user.id }, select: { workspaceId: true } });
+    const workspaceIds = memberships.map((item) => item.workspaceId);
+    // 仅恢复演示账号最早创建的种子工作空间名称（不触碰其他自建工作空间）
+    const seedWorkspace = await prisma.workspace.findFirst({
+      where: { ownerId: user.id },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, name: true },
+    });
+    if (workspaceIds.length === 0) {
+      console.log('[e2e-reset] 演示账号没有工作空间，无需重置');
+      return;
+    }
+
+    const [assets, results, works, jobs] = await Promise.all([
+      prisma.asset.findMany({ where: { workspaceId: { in: workspaceIds } }, select: { id: true, storageKey: true, thumbnailKey: true } }),
+      prisma.generationResult.findMany({ where: { workspaceId: { in: workspaceIds } }, select: { storageKey: true, thumbnailKey: true } }),
+      prisma.work.findMany({ where: { workspaceId: { in: workspaceIds } }, select: { id: true } }),
+      prisma.generationJob.findMany({ where: { workspaceId: { in: workspaceIds } }, select: { id: true } }),
+    ]);
+    const assetIds = assets.map((item) => item.id);
+    const workIds = works.map((item) => item.id);
+    const jobIds = jobs.map((item) => item.id);
+    const storageKeys = new Set();
+    for (const item of [...assets, ...results]) {
+      if (item.storageKey) {
+        storageKeys.add(item.storageKey);
+      }
+      if (item.thumbnailKey) {
+        storageKeys.add(item.thumbnailKey);
+      }
+    }
+
+    const restored = await prisma.$transaction(async (tx) => {
+      await tx.workItem.deleteMany({ where: { workId: { in: workIds } } });
+      await tx.work.deleteMany({ where: { workspaceId: { in: workspaceIds } } });
+      await tx.generationResult.deleteMany({ where: { workspaceId: { in: workspaceIds } } });
+      await tx.jobEvent.deleteMany({ where: { jobId: { in: jobIds } } });
+      await tx.providerInvocation.deleteMany({ where: { workspaceId: { in: workspaceIds } } });
+      await tx.moderationRecord.deleteMany({ where: { workspaceId: { in: workspaceIds } } });
+      await tx.consentRecord.deleteMany({
+        where: { workspaceId: { in: workspaceIds }, type: { notIn: ['TERMS', 'PRIVACY'] } },
+      });
+      await tx.generationJob.deleteMany({ where: { workspaceId: { in: workspaceIds } } });
+      await tx.assetTag.deleteMany({ where: { assetId: { in: assetIds } } });
+      await tx.asset.deleteMany({ where: { workspaceId: { in: workspaceIds } } });
+      await tx.auditLog.deleteMany({
+        where: { OR: [{ workspaceId: { in: workspaceIds } }, { actorUserId: user.id }] },
+      });
+
+      const credits = [];
+      for (const workspaceId of workspaceIds) {
+        const grants = await tx.creditLedger.findMany({
+          where: { workspaceId, type: 'GRANT' },
+          orderBy: { createdAt: 'asc' },
+          select: { id: true, amount: true },
+        });
+        const total = grants.reduce((sum, grant) => sum + grant.amount, 0);
+        await tx.creditLedger.deleteMany({ where: { workspaceId, type: { not: 'GRANT' } } });
+        if (grants[0]) {
+          await tx.creditLedger.update({ where: { id: grants[0].id }, data: { balanceAfter: total } });
+        }
+        await tx.creditAccount.update({ where: { workspaceId }, data: { available: total } });
+        credits.push(total);
+      }
+      let restoredProfile = false;
+      if (user.nickname !== DEMO_NICKNAME || user.avatarKey !== DEMO_AVATAR_KEY) {
+        await tx.user.update({ where: { id: user.id }, data: { nickname: DEMO_NICKNAME, avatarKey: DEMO_AVATAR_KEY } });
+        restoredProfile = true;
+      }
+      if (seedWorkspace && seedWorkspace.name !== DEMO_WORKSPACE_NAME) {
+        await tx.workspace.update({ where: { id: seedWorkspace.id }, data: { name: DEMO_WORKSPACE_NAME } });
+        restoredProfile = true;
+      }
+      return { credits, restoredProfile };
+    });
+
+    const storageDir = path.resolve(repoRoot, process.env.LOCAL_STORAGE_DIR?.trim() || 'data/uploads');
+    let removedFiles = 0;
+    for (const key of storageKeys) {
+      const target = path.resolve(storageDir, key);
+      if (!target.startsWith(storageDir + path.sep)) {
+        continue;
+      }
+      if (existsSync(target)) {
+        await rm(target, { force: true });
+        removedFiles += 1;
+      }
+    }
+
+    console.log(
+      `[e2e-reset] 已重置演示账号数据：工作空间 ${workspaceIds.length} 个，删除素材 ${assets.length}、作品 ${works.length}、任务 ${jobs.length}、结果 ${results.length}，清理文件 ${removedFiles} 个，恢复额度 ${restored.credits.join('/')} 点，恢复默认资料${restored.restoredProfile ? '（昵称/头像/工作空间名称）' : '（无需变更）'}`,
+    );
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+main().catch((error) => {
+  console.error('[e2e-reset] 失败：', error instanceof Error ? error.message : String(error));
+  process.exit(1);
+});

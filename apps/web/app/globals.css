@@ -1,0 +1,79 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 228 33% 97%;
+    --foreground: 233 36% 12%;
+    --card: 0 0% 100%;
+    --card-foreground: 233 36% 12%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 233 36% 12%;
+    --primary: 243 75% 59%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 240 30% 96%;
+    --secondary-foreground: 233 25% 25%;
+    --muted: 230 25% 95%;
+    --muted-foreground: 225 10% 42%;
+    --accent: 253 96% 67%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 72% 45%;
+    --destructive-foreground: 0 0% 100%;
+    --destructive-soft: 0 86% 97%;
+    --success: 142 72% 29%;
+    --success-foreground: 0 0% 100%;
+    --success-soft: 142 70% 95%;
+    --warning: 32 95% 33%;
+    --warning-foreground: 0 0% 100%;
+    --warning-soft: 45 100% 95%;
+    --border: 230 24% 91%;
+    --input: 230 20% 86%;
+    --ring: 243 75% 59%;
+    --radius: 0.75rem;
+    --brand-from: 243 75% 59%;
+    --brand-to: 258 90% 66%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Noto Sans SC", system-ui,
+      -apple-system, "Segoe UI", sans-serif;
+    font-feature-settings: "tnum" on;
+  }
+
+  ::selection {
+    background: hsl(243 75% 59% / 0.18);
+  }
+
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+}
+
+@layer utilities {
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+}

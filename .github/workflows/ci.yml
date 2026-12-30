@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    name: Lint / Typecheck / Test / Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: cp .env.example .env
+      - run: pnpm db:setup
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+
+  e2e:
+    name: E2E（生产构建：响应式 / 安全 / 生成 / PWA）
+    runs-on: ubuntu-latest
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: cp .env.example .env
+      - run: pnpm db:setup
+      - name: Install Playwright Chromium
+        run: node node_modules/playwright-core/cli.js install --with-deps chromium
+      - name: Build web
+        run: pnpm build
+      - name: Start API / Worker / Web
+        run: |
+          if command -v ffmpeg >/dev/null 2>&1; then
+            echo "FFMPEG_PATH=$(command -v ffmpeg)" >> "$GITHUB_ENV"
+          fi
+          pnpm --filter @mfaa/api start > api.log 2>&1 &
+          pnpm --filter @mfaa/worker start > worker.log 2>&1 &
+          pnpm --filter @mfaa/web start > web.log 2>&1 &
+          for i in $(seq 1 90); do
+            if curl -sf http://localhost:4000/api/health > /dev/null \
+              && curl -sf http://localhost:3000/login > /dev/null \
+              && grep -q 'worker.started' worker.log 2>/dev/null; then
+              echo "services ready"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "services not ready in time"
+          tail -n 50 api.log worker.log web.log || true
+          exit 1
+      - name: Run E2E
+        run: pnpm e2e
+      - name: Upload E2E artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-artifacts
+          path: |
+            e2e-artifacts
+            api.log
+            worker.log
+            web.log
+          if-no-files-found: ignore
+
+  postgres-migration:
+    name: PostgreSQL migration check
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: mfaa
+          POSTGRES_PASSWORD: mfaa
+          POSTGRES_DB: mfaa
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mfaa -d mfaa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply generated migration SQL
+        env:
+          PGPASSWORD: mfaa
+        run: |
+          psql -h localhost -U mfaa -d mfaa -v ON_ERROR_STOP=1 \
+            -f packages/db/prisma/migrations/20261225000000_init/migration.sql
+          psql -h localhost -U mfaa -d mfaa -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public';"

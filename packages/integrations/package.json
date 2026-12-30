@@ -1,0 +1,21 @@
+{
+  "name": "@mfaa/integrations",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ffmpeg-installer/ffmpeg": "1.1.0",
+    "@mfaa/contracts": "workspace:*",
+    "@mfaa/core": "workspace:*",
+    "@mfaa/db": "workspace:*",
+    "sharp": "0.34.5"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.7"
+  }
+}

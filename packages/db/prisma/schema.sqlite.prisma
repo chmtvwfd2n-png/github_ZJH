@@ -1,0 +1,403 @@
+// AUTO-GENERATED from schema.prisma for local SQLite dev/test. Do not edit by hand.
+// 生产（PostgreSQL）基准 Schema。
+// 本地开发/测试使用 scripts/generate-sqlite-schema.mjs 从本文件派生的 schema.sqlite.prisma（仅替换 provider）。
+// 约定：枚举用 String + 应用层 Zod 校验；JSON 用 String 存储；金额/额度用 Int；时间 UTC。
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String?
+  nickname     String
+  avatarKey    String?
+  role         String    @default("USER")
+  status       String    @default("ACTIVE")
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  ownedWorkspaces Workspace[]     @relation("WorkspaceOwner")
+  memberships     Membership[]
+  sessions        Session[]
+  oauthAccounts   OAuthAccount[]
+  ledgerEntries   CreditLedger[]
+}
+
+model Session {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  ipHash    String?
+  userAgent String?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model OAuthAccount {
+  id             String   @id @default(uuid())
+  userId         String
+  provider       String
+  providerUserId String
+  createdAt      DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerUserId])
+  @@index([userId])
+}
+
+model Workspace {
+  id              String    @id @default(uuid())
+  name            String
+  ownerId         String
+  storageQuotaMb  Int       @default(1024)
+  status          String    @default("ACTIVE")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  deletedAt       DateTime?
+
+  owner             User                @relation("WorkspaceOwner", fields: [ownerId], references: [id])
+  memberships       Membership[]
+  subscription      Subscription?
+  creditAccount     CreditAccount?
+  ledgerEntries     CreditLedger[]
+  assets            Asset[]
+  jobs              GenerationJob[]
+  results           GenerationResult[]
+  works             Work[]
+  consentRecords    ConsentRecord[]
+  moderationRecords ModerationRecord[]
+  invocations       ProviderInvocation[]
+  auditLogs         AuditLog[]
+
+  @@index([ownerId])
+}
+
+model Membership {
+  id          String   @id @default(uuid())
+  workspaceId String
+  userId      String
+  role        String   @default("MEMBER")
+  createdAt   DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+}
+
+model SubscriptionPlan {
+  id              String   @id @default(uuid())
+  code            String   @unique
+  name            String
+  description     String
+  priceCents      Int      @default(0)
+  monthlyCredits  Int
+  storageQuotaMb  Int
+  featuresJson    String   @default("[]")
+  isActive        Boolean  @default(true)
+  sortOrder       Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id          String   @id @default(uuid())
+  workspaceId String   @unique
+  planId      String
+  status      String   @default("ACTIVE")
+  periodStart DateTime @default(now())
+  periodEnd   DateTime
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  plan      SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+
+  @@index([planId])
+}
+
+model CreditAccount {
+  id          String   @id @default(uuid())
+  workspaceId String   @unique
+  available   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+/// 额度流水：只追加，不提供更新/删除接口。
+/// 幂等键 (workspaceId, idempotencyKey) 保证同一笔赠送/消费/退款只入账一次。
+model CreditLedger {
+  id             String   @id @default(uuid())
+  workspaceId    String
+  userId         String?
+  type           String
+  amount         Int
+  balanceAfter   Int
+  jobId          String?
+  idempotencyKey String
+  note           String?
+  createdAt      DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([workspaceId, idempotencyKey])
+  @@index([workspaceId, createdAt])
+  @@index([jobId])
+}
+
+model Asset {
+  id             String    @id @default(uuid())
+  workspaceId    String
+  uploaderId     String
+  kind           String
+  originalName   String
+  mimeType       String
+  sizeBytes      Int
+  storageKey     String
+  thumbnailKey   String?
+  width          Int?
+  height         Int?
+  durationMs     Int?
+  category       String    @default("GENERAL")
+  source         String    @default("UPLOAD")
+  sourceResultId String?   @unique
+  checksum       String?
+  deletedAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  workspace Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  tags      AssetTag[]
+  workItems WorkItem[]
+
+  @@index([workspaceId, deletedAt])
+  @@index([workspaceId, kind])
+}
+
+model AssetTag {
+  id      String @id @default(uuid())
+  assetId String
+  tag     String
+
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@unique([assetId, tag])
+}
+
+model GenerationJob {
+  id                       String    @id @default(uuid())
+  workspaceId              String
+  userId                   String
+  toolKey                  String
+  providerKey              String
+  modelKey                 String?
+  providerMode             String    @default("MOCK")
+  status                   String    @default("queued")
+  progress                 Int       @default(0)
+  inputJson                String
+  clientRequestId          String
+  costCredits              Int
+  attempts                 Int       @default(0)
+  maxAttempts              Int       @default(3)
+  errorCode                String?
+  errorMessage             String?
+  externalJobIdCiphertext  String?
+  retryOfJobId             String?
+  timeoutAt                DateTime?
+  heartbeatAt              DateTime?
+  cancelRequestedAt        DateTime?
+  moderationStatus         String    @default("NOT_REQUIRED")
+  isDemo                   Boolean   @default(false)
+  startedAt                DateTime?
+  finishedAt               DateTime?
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+
+  workspace Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  results   GenerationResult[]
+  events    JobEvent[]
+
+  @@unique([workspaceId, clientRequestId])
+  @@index([workspaceId, createdAt])
+  @@index([status])
+}
+
+model JobEvent {
+  id        String   @id @default(uuid())
+  jobId     String
+  status    String
+  progress  Int?
+  message   String?
+  metaJson  String?
+  createdAt DateTime @default(now())
+
+  job GenerationJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId, createdAt])
+}
+
+model GenerationResult {
+  id           String   @id @default(uuid())
+  jobId        String
+  workspaceId  String
+  resultType   String
+  storageKey   String
+  thumbnailKey String?
+  mimeType     String
+  width        Int?
+  height       Int?
+  durationMs   Int?
+  textContent  String?
+  metaJson     String?
+  sortIndex    Int      @default(0)
+  isDemo       Boolean  @default(false)
+  savedAssetId String?
+  savedWorkId  String?
+  createdAt    DateTime @default(now())
+
+  job       GenerationJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  workspace Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, sortIndex])
+  @@index([workspaceId])
+}
+
+model Work {
+  id           String    @id @default(uuid())
+  workspaceId  String
+  createdById  String
+  title        String
+  kind         String
+  coverAssetId String?
+  sourceJobId  String?
+  visibility   String    @default("PRIVATE")
+  isFavorite   Boolean   @default(false)
+  deletedAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  workspace Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  items     WorkItem[]
+
+  @@index([workspaceId, deletedAt])
+  @@index([sourceJobId])
+}
+
+model WorkItem {
+  id        String @id @default(uuid())
+  workId    String
+  assetId   String
+  sortIndex Int    @default(0)
+  role      String @default("RESULT")
+
+  work  Work  @relation(fields: [workId], references: [id], onDelete: Cascade)
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Restrict)
+
+  @@unique([workId, assetId])
+}
+
+/// 授权与声明记录：只追加，带文档版本与哈希，用于合规审计。
+model ConsentRecord {
+  id              String    @id @default(uuid())
+  workspaceId     String
+  userId          String
+  jobId           String?
+  type            String
+  documentVersion String
+  documentHash    String
+  statement       String
+  createdAt       DateTime  @default(now())
+  revokedAt       DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, userId])
+  @@index([jobId])
+}
+
+model ModerationRecord {
+  id             String   @id @default(uuid())
+  workspaceId    String
+  jobId          String?
+  assetId        String?
+  providerKey    String
+  status         String
+  categoriesJson String?
+  createdAt      DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@index([jobId])
+}
+
+model ProviderInvocation {
+  id            String   @id @default(uuid())
+  jobId         String
+  workspaceId   String
+  userId        String
+  providerKey   String
+  modelKey      String?
+  providerMode  String
+  attempt       Int
+  paramsSummary String
+  costCredits   Int
+  durationMs    Int?
+  status        String
+  errorCode     String?
+  moderated     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([jobId])
+  @@index([workspaceId, createdAt])
+}
+
+model AuditLog {
+  id           String   @id @default(uuid())
+  workspaceId  String?
+  actorUserId  String?
+  actorType    String   @default("USER")
+  action       String
+  resourceType String
+  resourceId   String?
+  requestId    String?
+  ipHash       String?
+  metaJson     String?
+  createdAt    DateTime @default(now())
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([action])
+}
+
+model FeatureFlag {
+  key         String   @id
+  enabled     Boolean  @default(false)
+  description String?
+  updatedAt   DateTime @updatedAt
+}

@@ -1,0 +1,33 @@
+node_modules/
+.pnpm-store/
+.next/
+out/
+dist/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# env & secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# local databases & uploads
+packages/db/prisma/*.db
+packages/db/prisma/*.db-journal
+packages/db/prisma/*.db-wal
+packages/db/prisma/*.db-shm
+packages/db/prisma/test-*.db*
+data/
+uploads/
+
+# misc
+*.lnk
+.DS_Store
+Thumbs.db
+*.log
+playwright-report/
+test-results/
+.ui-screenshots/
+e2e-artifacts/

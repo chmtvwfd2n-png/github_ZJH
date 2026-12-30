@@ -1,0 +1,21 @@
+{
+  "name": "@mfaa/core",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@mfaa/contracts": "workspace:*",
+    "@mfaa/db": "workspace:*",
+    "bcryptjs": "^3.0.2",
+    "sharp": "0.34.5",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.7"
+  }
+}

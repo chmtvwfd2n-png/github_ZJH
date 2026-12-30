@@ -1,0 +1,144 @@
+# 本地/演示用 Compose：PostgreSQL + Redis + Web + API + Worker。
+# 重要：
+# 1) 本机未安装 Docker，本文件尚未实测；首次使用请先执行 `docker compose config` 校验。
+# 2) 这里为便于本地 HTTP 演示使用 NODE_ENV=production + COOKIE_SECURE=false + DEMO_MODE=true。
+#    真实生产部署必须启用 HTTPS、设置 COOKIE_SECURE=true（或删除该变量）、关闭 DEMO_MODE，
+#    并替换所有默认口令与 PRIVACY_PEPPER。
+# 3) Redis/BullMQ 队列适配器尚未实现（仅骨架，阶段三）：Compose 当前统一使用 QUEUE_DRIVER=db（数据库轮询队列），
+#    Worker 会消费数据库中的任务；REDIS_URL 仅为后续 BullMQ 预留。
+# 4) 素材与生成结果文件使用 local 存储，api 与 worker 容器共享 uploads 卷；多实例/多机部署请改用 S3/OSS 适配器（当前仅骨架）。
+# 5) Worker 镜像内的中文字体未验证（Mock 图片中的中文文字依赖系统字体），Linux 容器可能需要安装中文字体。
+
+x-app-env: &app-env
+  NODE_ENV: production
+  PORT: "4000"
+  WEB_ORIGIN: http://localhost:3000
+  API_INTERNAL_URL: http://api:4000
+  DATABASE_URL: postgresql://mfaa:mfaa@postgres:5432/mfaa?schema=public
+  REDIS_URL: redis://redis:6379
+  DEMO_MODE: "true"
+  COOKIE_SECURE: "false"
+  PRIVACY_PEPPER: compose-demo-pepper-change-before-any-real-deployment
+  SESSION_TTL_DAYS: "30"
+  PROVIDER_MODE: mock
+  QUEUE_DRIVER: db
+  STORAGE_DRIVER: local
+  SIGNED_URL_SECRET: compose-demo-signing-secret-change-before-any-real-deployment
+  LOCAL_STORAGE_DIR: /data/uploads
+  UPLOAD_TMP_DIR: /data/tmp
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: mfaa
+      POSTGRES_PASSWORD: mfaa
+      POSTGRES_DB: mfaa
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mfaa -d mfaa"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # 一次性任务：应用 PostgreSQL 迁移并写入套餐与演示账号 seed
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: >
+      sh -c "pnpm --filter @mfaa/db exec prisma migrate deploy --schema prisma/schema.prisma &&
+             pnpm --filter @mfaa/db exec tsx prisma/seed.ts"
+    environment: *app-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["pnpm", "--filter", "@mfaa/api", "start"]
+    environment: *app-env
+    volumes:
+      - uploads:/data
+    ports:
+      - "4000:4000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:4000/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["pnpm", "--filter", "@mfaa/worker", "start"]
+    environment: *app-env
+    volumes:
+      # Worker 需要与 API 共享同一上传目录：读取图生图参考图、写入生成结果与缩略图
+      - uploads:/data
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        API_INTERNAL_URL: http://api:4000
+    command: ["pnpm", "--filter", "@mfaa/web", "start"]
+    environment:
+      NODE_ENV: production
+      API_INTERNAL_URL: http://api:4000
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:3000/login').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+volumes:
+  pgdata:
+  redisdata:
+  uploads:

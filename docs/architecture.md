@@ -42,7 +42,7 @@ Worker (apps/worker) ── 独立进程：JobWorker 轮询 DbJobQueue 领取 qu
 | `apps/worker` | 独立 Worker 进程入口：读取 Worker 环境配置、构造队列/JobService/处理器注册表并运行 `JobWorker`（阶段三起真正消费任务） |
 | `packages/contracts` | Zod 契约、错误码、预设头像、套餐占位、工具目录、素材库与任务/额度契约（单一事实来源） |
 | `packages/db` | `schema.prisma`（PostgreSQL 基准）、SQLite 派生 Schema 生成脚本、Postgres 迁移 SQL、seed、Prisma Client 出口、本地 SQLite 连接调优 `configureSqliteConnection` |
-| `packages/core` | 领域服务与端口：`AuthService`、`WorkspaceService`、`AssetService`、`JobService`、`JobWorker`、工具注册表与 `mock.echo`/文生图/图生图工具定义、`ImageGenerationProvider` 端口、`JobQueue`/`StorageProvider` 端口、素材容量校验 `assertWorkspaceAssetCapacity`、媒体魔数/图片处理、会话/密码/脱敏工具、工作空间开户事务、审计写入、DTO 映射 |
+| `packages/core` | 领域服务与端口：`AuthService`、`WorkspaceService`、`AssetService`、`JobService`、`JobWorker`、会话历史清理 `cleanupSessions`、工具注册表与 `mock.echo`/文生图/图生图工具定义、`ImageGenerationProvider` 端口、`JobQueue`/`StorageProvider` 端口、素材容量校验 `assertWorkspaceAssetCapacity`、媒体魔数/图片处理、会话/密码/脱敏工具、工作空间开户事务、审计写入、DTO 映射 |
 | `packages/integrations` | 适配器：`LocalStorageProvider`（HMAC 签名 URL）、`DbJobQueue`（数据库轮询）、`MockImageProvider`（sharp+SVG 演示图合成）、`RealImageProvider` 骨架、`ImageGenerationHandler`、`MockEchoHandler`、S3/OSS 与 BullMQ 骨架；数字人/视频类 Provider 待后续阶段 |
 | `scripts/ui-smoke.mjs` | 可选界面冒烟（playwright-core 驱动本机 Edge/Chrome） |
 
@@ -64,7 +64,8 @@ Worker (apps/worker) ── 独立进程：JobWorker 轮询 DbJobQueue 领取 qu
 - CSRF：`mfaa_csrf` 非 httpOnly Cookie + 写请求 `X-CSRF-Token` 双提交校验；同时校验带 `Origin` 的写请求必须等于 `WEB_ORIGIN`。`GET /auth/me` 在缺失时补发 CSRF Cookie。
 - 演示登录：`DEMO_MODE=true` 才可用，明确标注为“演示账号一键登录”，不是微信/第三方登录；生产默认关闭（Schema 默认 false）。
 - 微信登录只保留 `GET /api/v1/auth/oauth/wechat/start` 占位，返回 `501 WECHAT_NOT_CONFIGURED`。
-- 会话管理：`GET /auth/sessions` 仅返回元数据与 `isCurrent`，不返回令牌/哈希；`DELETE /auth/sessions/:id` 只能吊销自己的会话，吊销当前会话时同时清 Cookie。
+- 会话管理：`GET /auth/sessions` 仅返回元数据与 `isCurrent`，不返回令牌/哈希（只返回最近 50 条未撤销且未过期的会话，更早的有效会话不在界面展示）；`DELETE /auth/sessions/:id` 只能吊销自己的会话，吊销当前会话时同时清 Cookie。
+- 会话历史清理：`@mfaa/core` 的 `cleanupSessions(prisma, { now?, keepActivePerUser?, dryRun? })` 删除已撤销（`revokedAt` 非空，含同时过期）与已过期（`expiresAt <= now` 且未撤销）的 `Session` 记录，并把每个用户仍然有效（未撤销且未过期）的会话保留最近 `keepActivePerUser` 条（默认 50，与 `/auth/sessions` 一致，最小 1；超出部分按 `createdAt desc, id desc` 删除旧会话，返回 `revoked / expired / overflow / total / deleted` 与超出上限的用户列表），实际删除在一个事务内完成，`dryRun` 只统计；维护命令 `pnpm sessions:cleanup [--dry-run] [--keep=N]`（`apps/api/scripts/cleanup-sessions.ts` 读取仓库根 `.env` 并仅操作 `Session` 表）。该能力不改变 `listSessions` 的 50 条展示上限，旧会话被清理后对应设备需重新登录。
 
 ### 3.3 权限与资源归属
 

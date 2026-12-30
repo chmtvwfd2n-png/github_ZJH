@@ -18,6 +18,7 @@ export * from './queries';
 export * from './queue.port';
 export * from './remix.provider';
 export * from './security';
+export * from './session-cleanup';
 export * from './storage.port';
 export * from './tool.catalog';
 export * from './tool.registry';

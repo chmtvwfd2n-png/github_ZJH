@@ -19,6 +19,7 @@
     "ui:smoke": "node scripts/ui-smoke.mjs",
     "e2e": "node e2e/run.mjs",
     "e2e:reset": "corepack pnpm --filter @mfaa/db exec dotenv -e ../../.env -- node scripts/reset-demo-data.mjs",
+    "sessions:cleanup": "corepack pnpm --filter @mfaa/api run sessions:cleanup",
     "db:setup": "corepack pnpm --filter @mfaa/db db:setup",
     "db:reset": "corepack pnpm --filter @mfaa/db db:reset",
     "db:seed": "corepack pnpm --filter @mfaa/db db:seed",

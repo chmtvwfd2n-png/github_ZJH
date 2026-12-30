@@ -85,9 +85,14 @@ export function createSuiteContext({ browser, name, mode = 'dev' }) {
   };
 }
 
-/** 新建隔离的浏览器上下文与页面，并把控制台错误 / 页面异常收集到 suite ctx.errors */
-export async function newPage(ctx, { label = 'page', width = 1440, height = 900 } = {}) {
-  const context = await ctx.browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, locale: 'zh-CN' });
+/** 新建隔离的浏览器上下文与页面，并把控制台错误 / 页面异常收集到 suite ctx.errors；可传入 storageState 复用登录态（避免重复触发 auth 限流） */
+export async function newPage(ctx, { label = 'page', width = 1440, height = 900, storageState } = {}) {
+  const context = await ctx.browser.newContext({
+    viewport: { width, height },
+    deviceScaleFactor: 1,
+    locale: 'zh-CN',
+    ...(storageState ? { storageState } : {}),
+  });
   const page = await context.newPage();
   page.on('console', (msg) => {
     if (msg.type() !== 'error') {

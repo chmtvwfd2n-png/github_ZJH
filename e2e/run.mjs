@@ -1,7 +1,7 @@
 // 正式 E2E 入口：pnpm e2e
 // 前置：已在另一终端启动服务 —— 开发模式 corepack pnpm dev，或生产构建（pnpm build 后启动 API + Worker + next start）。
 // 流程：在运行需要干净数据的套件（visual / generate / media）前自动执行 pnpm e2e:reset 复位演示账号数据（仅演示账号所在工作空间；E2E_SKIP_RESET=1 跳过），再运行所选套件。
-// 环境变量：BASE_URL（默认 http://localhost:3000）、E2E_SUITES=responsive,security,visual,keyboard,keyboard-forms,generate,media,keyboard-forms-data,keyboard-dialogs,a11y,pwa、E2E_HEADED=1、E2E_SKIP_RESET=1、E2E_PWA=1、E2E_UPDATE_BASELINES=1（重录视觉基线）、E2E_VISUAL_FORCE=1、BROWSER_PATH。
+// 环境变量：BASE_URL（默认 http://localhost:3000）、E2E_SUITES=responsive,security,visual,keyboard,keyboard-forms,generate,media,keyboard-forms-data,keyboard-dialogs,a11y,pwa,keyboard-destructive、E2E_HEADED=1、E2E_SKIP_RESET=1、E2E_PWA=1、E2E_UPDATE_BASELINES=1（重录视觉基线）、E2E_VISUAL_FORCE=1、BROWSER_PATH。
 import { spawnSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 
@@ -9,6 +9,7 @@ import { ARTIFACTS_DIR, BASE_URL, REPO_ROOT, createSuiteContext, launchBrowser }
 import a11y from './suites/a11y.mjs';
 import generate from './suites/generate.mjs';
 import keyboard from './suites/keyboard.mjs';
+import keyboardDestructive from './suites/keyboard-destructive.mjs';
 import keyboardForms from './suites/keyboard-forms.mjs';
 import keyboardFormsData from './suites/keyboard-forms-data.mjs';
 import keyboardDialogs from './suites/keyboard-dialogs.mjs';
@@ -18,8 +19,8 @@ import responsive from './suites/responsive.mjs';
 import security from './suites/security.mjs';
 import visual from './suites/visual.mjs';
 
-// 顺序：visual 在数据套件之前（需要复位后的空态页面）；keyboard 只读；keyboard-forms 会实际提交昵称/工作空间名称并立即恢复原值（不依赖数据）；keyboard-forms-data 依赖 media 素材（素材编辑改名并改回、批量编辑加标签后移除、导出 JSON），与 keyboard-dialogs、a11y 一同置于 generate / media 之后
-const ALL_SUITES = [responsive, security, visual, keyboard, keyboardForms, generate, generateMedia, keyboardFormsData, keyboardDialogs, a11y, pwa];
+// 顺序：visual 在数据套件之前（需要复位后的空态页面）；keyboard 只读；keyboard-forms 会实际提交昵称/工作空间名称并立即恢复原值（不依赖数据）；keyboard-forms-data 依赖 media 素材（素材编辑改名并改回、批量编辑加标签后移除、导出 JSON），与 keyboard-dialogs、a11y 一同置于 generate / media 之后；keyboard-destructive 真实删除作品/素材并注销演示账号，排在最后（pwa 之后），结束时自行执行 pnpm e2e:reset 复位演示账号数据
+const ALL_SUITES = [responsive, security, visual, keyboard, keyboardForms, generate, generateMedia, keyboardFormsData, keyboardDialogs, a11y, pwa, keyboardDestructive];
 
 function parseSelection() {
   const raw = (process.env.E2E_SUITES ?? '')

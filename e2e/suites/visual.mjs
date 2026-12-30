@@ -39,9 +39,18 @@ const MOBILE_PAGES = [
   ['mobile-390-assets', '/app/assets', '素材库'],
 ];
 
+/** 未登录公共页面（桌面 1440×900）：注册、用户协议、隐私政策、离线页 */
+const PUBLIC_PAGES = [
+  ['desktop-register', '/register', '创建账号'],
+  ['desktop-legal-terms', '/legal/terms', '用户协议'],
+  ['desktop-legal-privacy', '/legal/privacy', '隐私政策'],
+  ['desktop-offline', '/offline', '当前离线'],
+];
+
 /** 基线清单中记录的截图项（route/viewport 仅作说明，比对以 PNG 文件为准） */
 const SHOT_SPECS = [
   { name: 'desktop-login', route: '/login', viewport: DESKTOP_VIEWPORT, auth: false },
+  ...PUBLIC_PAGES.map(([name, route]) => ({ name, route, viewport: DESKTOP_VIEWPORT, auth: false })),
   ...DESKTOP_PAGES.map(([name, route]) => ({ name, route, viewport: DESKTOP_VIEWPORT, auth: true })),
   { name: 'desktop-tool-picker', route: '/app（工具选择弹窗）', viewport: DESKTOP_VIEWPORT, auth: true, overlay: true },
   { name: 'desktop-account-menu', route: '/app（账户菜单）', viewport: DESKTOP_VIEWPORT, auth: true, overlay: true },
@@ -88,6 +97,13 @@ async function captureAll(ctx) {
     await page.goto(`${ctx.baseUrl}/login`, { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: '演示账号一键登录' }).waitFor({ timeout: 15_000 });
     await take(page, 'desktop-login');
+
+    // 其余未登录公共页面：注册页、用户协议、隐私政策、离线页
+    for (const [name, route, heading] of PUBLIC_PAGES) {
+      await gotoAndWaitHeading(page, ctx.baseUrl, route, heading);
+      await page.getByText(heading, { exact: true }).first().waitFor({ timeout: 12_000 });
+      await take(page, name);
+    }
 
     await demoLogin(page, ctx.baseUrl);
     for (const [name, route, heading] of DESKTOP_PAGES) {

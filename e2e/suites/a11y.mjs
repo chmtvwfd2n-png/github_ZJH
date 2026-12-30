@@ -34,6 +34,14 @@ const MOBILE_PAGES = [
   ['/app/works', '作品库'],
 ];
 
+/** 未登录公共页面（桌面 1440）：注册页、用户协议、隐私政策与离线页 */
+const PUBLIC_PAGES = [
+  ['/register', '创建账号'],
+  ['/legal/terms', '用户协议'],
+  ['/legal/privacy', '隐私政策'],
+  ['/offline', '当前离线'],
+];
+
 async function scan(ctx, page, label) {
   const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   const violations = results.violations.map((item) => ({
@@ -60,6 +68,13 @@ export default {
       await page.goto(`${ctx.baseUrl}/login`, { waitUntil: 'networkidle' });
       await page.getByRole('button', { name: '演示账号一键登录' }).waitFor({ timeout: 15_000 });
       await scan(ctx, page, '登录页 /login');
+
+      // 其余未登录公共页面：注册页、用户协议、隐私政策、离线页
+      for (const [route, heading] of PUBLIC_PAGES) {
+        await gotoAndWaitHeading(page, ctx.baseUrl, route, heading);
+        await page.waitForTimeout(250);
+        await scan(ctx, page, `公共页面 ${route}（${heading}）`);
+      }
 
       await demoLogin(page, ctx.baseUrl);
       for (const [route, heading] of DESKTOP_PAGES) {

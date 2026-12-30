@@ -4,13 +4,49 @@
   "arch": "x64",
   "browser": "159.0.4402.78",
   "mode": "prod",
-  "recordedAt": "2026-12-29T09:34:39.948Z",
+  "recordedAt": "2026-12-30T15:46:43.925Z",
   "maskColor": "#FF00FF",
   "pixelThreshold": 0.1,
   "shots": [
     {
       "name": "desktop-login",
       "route": "/login",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "auth": false
+    },
+    {
+      "name": "desktop-register",
+      "route": "/register",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "auth": false
+    },
+    {
+      "name": "desktop-legal-terms",
+      "route": "/legal/terms",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "auth": false
+    },
+    {
+      "name": "desktop-legal-privacy",
+      "route": "/legal/privacy",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "auth": false
+    },
+    {
+      "name": "desktop-offline",
+      "route": "/offline",
       "viewport": {
         "width": 1440,
         "height": 900

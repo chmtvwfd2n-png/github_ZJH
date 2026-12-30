@@ -151,11 +151,11 @@ export function AuthForm({ mode, onSubmit, onDemoLogin, notice = null }: AuthFor
       {isRegister ? (
         <p className="text-xs leading-relaxed text-muted-foreground">
           注册即表示你已阅读并同意
-          <Link href="/legal/terms" target="_blank" className="mx-1 text-primary underline-offset-2 hover:underline">
+          <Link href="/legal/terms" target="_blank" className="mx-1 text-primary underline underline-offset-2 hover:decoration-2">
             《用户协议》
           </Link>
           与
-          <Link href="/legal/privacy" target="_blank" className="mx-1 text-primary underline-offset-2 hover:underline">
+          <Link href="/legal/privacy" target="_blank" className="mx-1 text-primary underline underline-offset-2 hover:decoration-2">
             《隐私政策》
           </Link>
           （占位草案），系统将为你自动创建个人工作空间并赠送初始体验额度。

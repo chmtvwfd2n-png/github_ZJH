@@ -152,7 +152,10 @@ describe('会话历史清理 cleanupSessions', () => {
       [1, 2].map((n) => ({ createdAt: new Date(base - n * 60_000), expiresAt: new Date(base + 3600_000) })),
     );
     const result = await cleanupSessions(prisma, { now, keepActivePerUser: 0 });
-    expect(result).toMatchObject({ keepActivePerUser: 1, overflow: 1, total: 1, deleted: 1 });
+    expect(result.keepActivePerUser).toBe(1);
+    // 该保留数对所有用户生效，其他测试用户也可能有会话被清理；此处只精确断言本用例用户的结果
+    expect(result.overflowUsers.find((item) => item.userId === userId)).toEqual({ userId, active: 2, removed: 1 });
+    expect(result.deleted).toBe(result.total);
     const remaining = await prisma.session.findMany({ where: { userId }, select: { id: true } });
     expect(remaining.map((item) => item.id)).toEqual([sessionIds[0]]);
   });

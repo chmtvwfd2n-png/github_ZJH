@@ -1,6 +1,6 @@
 # 屏幕阅读器人工验收清单（桌面端）
 
-> 状态：**待人工执行**。自动化套件（`a11y` 的 axe 规则审计、`keyboard` / `keyboard-dialogs` / `keyboard-forms` / `keyboard-forms-data` / `keyboard-destructive` 的键盘与焦点验收）已覆盖 ARIA 规则、可访问名称与键盘路径，但**无法验证实际朗读内容、朗读顺序、语气/断句、动态提示是否被读屏软件播报**——这些必须由真人在真实读屏软件中听一遍并记录。本清单即为此提供可重复执行的步骤、期望结果与记录模板。
+> 状态：**待人工执行**。自动化套件（`a11y` 的 axe 规则审计、`keyboard` / `keyboard-dialogs` / `keyboard-forms` / `keyboard-forms-data` / `keyboard-destructive` 的键盘与焦点验收、`motion` 的动画减弱验收）已覆盖 ARIA 规则、可访问名称与键盘路径，但**无法验证实际朗读内容、朗读顺序、语气/断句、动态提示是否被读屏软件播报**——这些必须由真人在真实读屏软件中听一遍并记录。本清单即为此提供可重复执行的步骤、期望结果与记录模板。
 
 - 适用范围：桌面 Windows + NVDA（Edge/Chrome）、macOS + VoiceOver（Safari/Chrome），视口 1440×900 或全屏浏览器（缩放 100%）。移动端读屏（VoiceOver iOS / TalkBack）不在本清单内，可作为后续扩展。
 - 不做的事：不修改代码、不改数据（设置页“下线该设备”、删除类操作与注销账户不要按最终确认；本清单所有破坏性弹窗只用 `Escape` 或“取消”关闭）。需要数据态时先按“数据准备”生成演示数据。
@@ -132,6 +132,7 @@
 - `a11y`（39 项，axe WCAG 2.0/2.1/2.2 A+AA，0 违规）：未登录 `/login` 与 `/register`、`/legal/terms`、`/legal/privacy`、`/offline` 4 个公共页面、桌面 15 页、工具选择弹窗与账户菜单、数据态作品详情/任务详情与 12 个打开态弹窗（素材预览/编辑/删除/批量编辑/批量删除/作品预览/重命名/删除作品/结果预览/确认注销）、手机 390 5 页。
 - `keyboard`（57 项）、`keyboard-dialogs`（105 项）、`keyboard-forms`（14 项）、`keyboard-forms-data`（22 项）、`keyboard-destructive`（36 项）：Tab 顺序/焦点陷阱/方向键/关闭后焦点归还/表单键盘提交与恢复/真实删除与注销（`e2e:reset` 恢复）。
 - `visual`（28 项，含 4 个公共页面）与 `visual-data`（13 项）：空态与数据态首屏视口像素基线（Windows + Edge 159，Linux CI 自动跳过）。
+- `motion`（13 项）：`prefers-reduced-motion: reduce` 下全局动画/过渡压缩为 0.01ms 且只播放 1 次、弹窗/菜单立即居中显示、焦点归还不变，JS 滚动改为 `auto`（默认模式保留原动画与 `smooth` 滚动）；真实系统开关与各读屏软件组合下的表现仍需人工抽查。
 - 本清单只补充**实际朗读**相关的人工确认；若人工验收中新发现的读屏问题需要改代码，另开切片并补充对应的自动化断言。
 
 ## 6. 已知限制（验收时不要误报为缺陷）

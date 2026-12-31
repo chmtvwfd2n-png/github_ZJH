@@ -41,6 +41,7 @@ import { EmptyState, FormError } from '@/components/ui/states';
 import { useToast } from '@/components/ui/toast';
 import { ApiError, apiFetch, errorMessage } from '@/lib/api';
 import { formatCredits } from '@/lib/format';
+import { scrollToBlock } from '@/lib/motion';
 import { useCreateJob, useJobEstimate } from '@/lib/queries';
 
 /**
@@ -184,7 +185,7 @@ export function RemixWorkbench() {
 
   const scrollToPanel = (): void => {
     window.setTimeout(() => {
-      panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      scrollToBlock(panelRef.current);
     }, 60);
   };
 

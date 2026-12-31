@@ -37,6 +37,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState, ErrorState } from '@/components/ui/states';
 import { formatBytes, formatCredits, formatDateTime, formatPrice } from '@/lib/format';
 import { JOB_STATUS_BADGE_VARIANT, isActiveJobStatus } from '@/lib/jobs';
+import { scrollToBlock } from '@/lib/motion';
 import { useRecentJobs, useRecentWorks, useWorkspaceUsage } from '@/lib/queries';
 import { filterTools } from '@/lib/tools';
 import { cn } from '@/lib/utils';
@@ -93,7 +94,7 @@ export default function HomePage() {
         </p>
         <button
           type="button"
-          onClick={() => document.getElementById('ai-tools')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          onClick={() => scrollToBlock(document.getElementById('ai-tools'))}
           className="relative mt-4 inline-flex h-11 items-center gap-1.5 rounded-xl bg-white px-4 text-sm font-semibold text-primary shadow-sm active:scale-[0.99]"
         >
           开始创作

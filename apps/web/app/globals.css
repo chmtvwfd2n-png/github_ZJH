@@ -60,6 +60,18 @@
   }
 }
 
+/* 动画减弱：系统开启“减少动态效果”时，全局把动画与过渡压缩到近零（瞬时完成，只播放 1 次） */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 @layer utilities {
   .safe-bottom {
     padding-bottom: env(safe-area-inset-bottom, 0px);

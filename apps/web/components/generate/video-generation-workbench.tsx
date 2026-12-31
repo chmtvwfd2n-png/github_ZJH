@@ -38,6 +38,7 @@ import { useToast } from '@/components/ui/toast';
 import { ApiError, apiFetch, errorMessage } from '@/lib/api';
 import { formatCredits } from '@/lib/format';
 import { useDebouncedValue } from '@/lib/hooks';
+import { scrollToBlock } from '@/lib/motion';
 import { useCreateJob, useJobEstimate } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
@@ -159,7 +160,7 @@ export function VideoGenerationWorkbench() {
 
   const scrollToPanel = (): void => {
     window.setTimeout(() => {
-      panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      scrollToBlock(panelRef.current);
     }, 60);
   };
 

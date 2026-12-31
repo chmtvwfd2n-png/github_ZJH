@@ -101,7 +101,7 @@
 ### PWA 当前未支持/受限的能力（阶段八切片）
 
 - **离线能力仅限提示页**：Service Worker 只预缓存离线页、manifest 与图标，**不缓存 API 数据与页面 HTML**；断网后任何页面导航都会回退到“当前离线”页面（点击“重试连接”整页跳转 `/app`），**不支持离线创作、离线查看已加载的素材/作品/任务或离线队列**；离线时的表单提交仍会直接失败（由既有错误提示处理）；运行时缓存里虽有 `/_next/static/*` 静态资源，但离线页本身使用内联样式，不依赖它们
-- **Service Worker 仅在生产构建注册**：`PwaRegister` 在 `NODE_ENV !== 'production'`（`next dev`）时跳过注册，开发环境无法验证/使用离线功能；需 `next build` + `next start` 才会注册。**安装为 PWA 需要 HTTPS 或 localhost**（浏览器要求）
+- **Service Worker 仅在生产构建注册**：`PwaRegister` 在 `NODE_ENV !== 'production'`（`next dev`）时跳过注册，并调用 `unregisterStalePwa()` 注销此前生产构建留下的 Service Worker、清理 `mfaa-pwa-*` 缓存（避免残留 SW 在 `next dev` 下接管导航/返回旧静态资源；若打开页面时开发服务未启动且残留 SW 仍生效，仍可能看到离线页，启动服务并刷新后恢复），开发环境无法验证/使用离线功能；需 `next build` + `next start` 才会注册。**安装为 PWA 需要 HTTPS 或 localhost**（浏览器要求）。**本地服务未启动时会看到离线页**：曾加载生产构建并安装 Service Worker 的浏览器，在 Web 服务停止（或网络不可达）时导航会回退到预缓存的“当前离线”页（离线页文案已提示本地演示需确认 API / Worker / Web 服务已启动，启动后点“重试连接”恢复；该页面为 PWA 设计行为，不代表数据丢失）
 - **缓存策略简单**：`/_next/static/*`、`/icons/*` 为缓存优先，不后台更新；运行时缓存只在 `SW_VERSION` 升级（需随发布修改静态 `public/sw.js`）并重新访问时整体清理，长期运行缓存体积会随构建产物累积；未设置缓存体积上限或过期策略；`skipWaiting + clients.claim` 自动接管，不提供“发现新版本，点击更新”的提示或强制刷新
 - **未实现的 PWA 能力**：安装引导弹窗（`beforeinstallprompt` 自定义 UI）、推送通知（Push）、后台同步（Background Sync）、快捷方式（shortcuts）、分享目标（share_target）、文件处理（file_handlers）、协议处理（protocol_handlers）、iOS 启动图（apple-touch-startup-image）、多语言 manifest、应用内离线状态提示条
 - **图标与品牌资源**：`public/icons/*.png` 与 `app/apple-icon.png` 为静态生成的 PNG 文件（由品牌 SVG 经 sharp 生成），修改品牌标识后需重新生成；未提供 384×384 等其他尺寸（192/512 可被常见浏览器缩放使用）

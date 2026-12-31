@@ -50,7 +50,8 @@ export default function OfflinePage() {
       <p style={{ margin: 0, fontSize: '13px', fontWeight: 600, color: '#4F46E5', letterSpacing: '0.02em' }}>AI 创作工坊</p>
       <h1 style={{ margin: 0, fontSize: '24px', fontWeight: 700, letterSpacing: '-0.01em' }}>当前离线</h1>
       <p style={{ margin: 0, maxWidth: '360px', fontSize: '14px', lineHeight: 1.7, color: '#64748B' }}>
-        网络连接似乎已断开，页面暂时无法加载。请检查网络或稍后再试；已上传的素材与已保存的作品不会因此丢失。
+        无法连接到服务，页面暂时无法加载。请检查网络连接；如果正在本地运行演示，请确认 API、Worker 与 Web
+        服务已启动，然后点击“重试连接”。已上传的素材与已保存的作品不会因此丢失。
       </p>
       <a
         href="/app"

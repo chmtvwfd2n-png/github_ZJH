@@ -58,3 +58,25 @@ export function buildPwaManifest() {
     icons: PWA_ICONS.map((icon) => ({ ...icon })),
   };
 }
+
+/** 删除本应用的 PWA 缓存（仅 mfaa-pwa- 前缀，不触碰同源其他缓存） */
+export async function clearPwaCaches(): Promise<void> {
+  if (typeof caches === 'undefined') {
+    return;
+  }
+  const keys = await caches.keys();
+  await Promise.all(keys.filter((key) => key.startsWith(PWA_CACHE_PREFIX)).map((key) => caches.delete(key)));
+}
+
+/**
+ * 开发环境清理：注销此前生产构建注册的 Service Worker，并删除 PWA 缓存。
+ * Service Worker 仅在生产构建注册，但一旦注册会持久保留在浏览器中；之后运行 `next dev` 时它仍会接管导航与
+ * `/_next/static/*`（缓存优先，可能返回旧构建产物），并在开发服务未启动/重启期间把导航回退到离线页。
+ */
+export async function unregisterStalePwa(): Promise<void> {
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    const registrations = await navigator.serviceWorker.getRegistrations();
+    await Promise.all(registrations.map((registration) => registration.unregister()));
+  }
+  await clearPwaCaches();
+}

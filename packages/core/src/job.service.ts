@@ -158,6 +158,28 @@ function extensionForMime(mimeType: string): string {
 const CONSUME_KEY = (jobId: string): string => `job:${jobId}:consume`;
 const REFUND_KEY = (jobId: string): string => `job:${jobId}:refund`;
 
+let lastJobEventMs = 0;
+let lastJobEventSeq = 0;
+
+/**
+ * 可按创建顺序排序的 JobEvent id：时间前缀（毫秒十六进制）+ 同毫秒递增序号 + 随机后缀。
+ * 事件按 `createdAt asc, id asc` 读取，而 SQLite 的 createdAt 只有毫秒精度；同一毫秒内写入的多条事件
+ * （如 Worker 连续上报的 45% / 90% 进度事件）原先按随机 uuid 排序顺序不定，改用单调 id 保证顺序稳定。
+ * 保持 12+6 位定长，字典序即时间/序号顺序；时钟回拨时仍递增序号。
+ */
+function nextJobEventId(): string {
+  const now = Date.now();
+  if (now > lastJobEventMs) {
+    lastJobEventMs = now;
+    lastJobEventSeq = 0;
+  } else {
+    lastJobEventSeq += 1;
+  }
+  const time = lastJobEventMs.toString(16).padStart(12, '0');
+  const seq = lastJobEventSeq.toString(16).padStart(6, '0');
+  return `${time}-${seq}-${randomUUID().slice(0, 8)}`;
+}
+
 /**
  * 任务与额度流水内核：
  * - 提交：校验成员/工具/输入 → 服务端计价 → 条件扣减 + CONSUME 流水 + 创建任务 + 首次事件 + 审计，全部在一个事务内；
@@ -526,6 +548,7 @@ export class JobService {
 
         await tx.jobEvent.create({
           data: {
+            id: nextJobEventId(),
             jobId,
             status: 'queued',
             progress: 0,
@@ -639,6 +662,7 @@ export class JobService {
       const refunded = await this.refundInTx(tx, job, '任务取消，额度已退回');
       await tx.jobEvent.create({
         data: {
+          id: nextJobEventId(),
           jobId: job.id,
           status: 'cancelled',
           progress: null,
@@ -1004,6 +1028,7 @@ export class JobService {
         const refunded = await this.refundInTx(tx, job, '任务入队失败，额度已退回');
         await tx.jobEvent.create({
           data: {
+            id: nextJobEventId(),
             jobId,
             status: 'failed',
             progress: 0,
@@ -1052,6 +1077,7 @@ export class JobService {
   async noteClaimed(job: ClaimedJob): Promise<void> {
     await this.prisma.jobEvent.create({
       data: {
+        id: nextJobEventId(),
         jobId: job.id,
         status: 'running',
         progress: 0,
@@ -1071,7 +1097,7 @@ export class JobService {
       return false;
     }
     await this.prisma.jobEvent.create({
-      data: { jobId, status: 'running', progress: clamped, message: message ?? null },
+      data: { id: nextJobEventId(), jobId, status: 'running', progress: clamped, message: message ?? null },
     });
     return true;
   }
@@ -1121,6 +1147,7 @@ export class JobService {
       const eventMeta = { ...(result.meta ?? {}), resultCount: artifacts.length };
       await tx.jobEvent.create({
         data: {
+          id: nextJobEventId(),
           jobId: job.id,
           status: 'succeeded',
           progress: 100,
@@ -1177,6 +1204,7 @@ export class JobService {
         }
         await tx.jobEvent.create({
           data: {
+            id: nextJobEventId(),
             jobId: job.id,
             status: 'queued',
             progress: 0,
@@ -1225,6 +1253,7 @@ export class JobService {
       const refunded = await this.refundInTx(tx, job, refundNote);
       await tx.jobEvent.create({
         data: {
+          id: nextJobEventId(),
           jobId: job.id,
           status: 'failed',
           progress: null,
